@@ -1,7 +1,7 @@
 # GuicedEE Service Registry
 
 [![Build](https://github.com/GuicedEE/ServiceRegistry/actions/workflows/build.yml/badge.svg)](https://github.com/GuicedEE/ServiceRegistry/actions/workflows/build.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/com.guicedee/service-registry)](https://github.com/GuicedEE/ServiceRegistry)
+[![Maven Central](https://img.shields.io/maven-central/v/guiced.net/service-registry)](https://github.com/GuicedEE/ServiceRegistry)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue)](https://www.apache.org/licenses/LICENSE-2.0)
 
 ![Java 25+](https://img.shields.io/badge/Java-25%2B-green)
@@ -31,7 +31,7 @@ Built on [Vert.x 5](https://vertx.io/) · [Google Guice](https://github.com/goog
 
 ```xml
 <dependency>
-  <groupId>com.guicedee</groupId>
+  <groupId>guiced.net</groupId>
   <artifactId>service-registry</artifactId>
 </dependency>
 ```
@@ -40,7 +40,7 @@ Built on [Vert.x 5](https://vertx.io/) · [Google Guice](https://github.com/goog
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("com.guicedee:service-registry:2.4.1")
+implementation("guiced.net:service-registry:2.6.0")
 ```
 </details>
 
