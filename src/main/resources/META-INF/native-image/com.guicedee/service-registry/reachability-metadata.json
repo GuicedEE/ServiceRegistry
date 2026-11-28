@@ -1,0 +1,50 @@
+{
+  "reflection": [
+    {
+      "condition": {
+        "typeReached": "com.guicedee.service.registry.ServiceRegistry"
+      },
+      "type": "com.guicedee.service.registry.ServiceRegistry",
+      "methods": [
+        {
+          "name": "all",
+          "parameterTypes": []
+        },
+        {
+          "name": "allOpenApiUrls",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "com.guicedee.service.registry.ServiceEntry"
+      },
+      "type": "com.guicedee.service.registry.ServiceEntry",
+      "methods": [
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "url",
+          "parameterTypes": []
+        },
+        {
+          "name": "metadata",
+          "parameterTypes": []
+        },
+        {
+          "name": "externalUrls",
+          "parameterTypes": []
+        },
+        {
+          "name": "kubernetesUrl",
+          "parameterTypes": []
+        }
+      ]
+    }
+  ]
+}
