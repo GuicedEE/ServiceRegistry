@@ -16,22 +16,24 @@ module com.guicedee.service.registry {
     requires io.smallrye.mutiny;
     requires org.apache.logging.log4j;
     requires static lombok;
-
     requires static com.guicedee.runtime.autoconfigure;
     requires static com.guicedee.vertx.servicediscovery;
 
-    provides IGuicePreStartup with ServiceRegistryPreStartup;
-    provides IGuicePostStartup with ServiceRegistryPostStartup;
-    provides IGuicePreDestroy with ServiceRegistryPreDestroy;
+    provides IGuicePreStartup with
+            ServiceRegistryPreStartup;
+    provides IGuicePostStartup with
+            ServiceRegistryPostStartup;
+    provides IGuicePreDestroy with
+            ServiceRegistryPreDestroy;
 
     uses IServiceRegistryProvider;
     uses IServiceStatusChangeListener;
 
-    opens com.guicedee.service.registry to com.google.guice;
-    opens com.guicedee.service.registry.implementations to com.google.guice;
+    opens com.guicedee.service.registry to
+            com.google.guice;
+    opens com.guicedee.service.registry.implementations to
+            com.google.guice;
 
-    exports com.guicedee.service.registry.implementations to com.guicedee.service.registry.test;
+    exports com.guicedee.service.registry.implementations to
+            com.guicedee.service.registry.test;
 }
-
-
-

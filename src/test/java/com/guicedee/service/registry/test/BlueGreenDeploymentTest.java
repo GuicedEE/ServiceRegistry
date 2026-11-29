@@ -20,11 +20,9 @@ import static org.junit.jupiter.api.Assertions.*;
  * 6. expectedStatusCode / expectedContentType metadata
  * 7. WARNING status for non-JSON responses
  */
-public class BlueGreenDeploymentTest
-{
+public class BlueGreenDeploymentTest {
     @BeforeEach
-    void setup()
-    {
+    void setup() {
         ServiceRegistry.clear();
     }
 
@@ -32,12 +30,15 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Register single instance with revision")
-    void registerSingleInstanceWithRevision()
-    {
+    void registerSingleInstanceWithRevision() {
         ServiceEntry v1 = new ServiceEntry(
-                "my-api", "https://my-api-rev1.cloud.io",
-                List.of(), "", "/health/ready",
-                ServiceStatus.UP, Instant.now(),
+                "my-api",
+                "https://my-api-rev1.cloud.io",
+                List.of(),
+                "",
+                "/health/ready",
+                ServiceStatus.UP,
+                Instant.now(),
                 Map.of("revision", "rev1"));
 
         ServiceRegistry.register(v1);
@@ -54,18 +55,25 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Register two instances (blue/green) — both tracked")
-    void registerBlueGreenInstances()
-    {
+    void registerBlueGreenInstances() {
         ServiceEntry blue = new ServiceEntry(
-                "my-api", "https://my-api-blue.cloud.io",
-                List.of(), "", "/health/ready",
-                ServiceStatus.UP, Instant.now(),
+                "my-api",
+                "https://my-api-blue.cloud.io",
+                List.of(),
+                "",
+                "/health/ready",
+                ServiceStatus.UP,
+                Instant.now(),
                 Map.of("revision", "blue-001"));
 
         ServiceEntry green = new ServiceEntry(
-                "my-api", "https://my-api-green.cloud.io",
-                List.of(), "", "/health/ready",
-                ServiceStatus.UP, Instant.now(),
+                "my-api",
+                "https://my-api-green.cloud.io",
+                List.of(),
+                "",
+                "/health/ready",
+                ServiceStatus.UP,
+                Instant.now(),
                 Map.of("revision", "green-002"));
 
         ServiceRegistry.register(blue);
@@ -81,11 +89,13 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Service without revision is NOT tracked as instance")
-    void serviceWithoutRevisionNotTrackedAsInstance()
-    {
+    void serviceWithoutRevisionNotTrackedAsInstance() {
         ServiceEntry simple = new ServiceEntry(
-                "static-site", "https://example.com",
-                "/", ServiceStatus.UP, Instant.now(),
+                "static-site",
+                "https://example.com",
+                "/",
+                ServiceStatus.UP,
+                Instant.now(),
                 Map.of("expectedContentType", "text/html"));
 
         ServiceRegistry.register(simple);
@@ -99,8 +109,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Both instances UP during overlap — healthyInstances returns both")
-    void overlapPeriodBothUp()
-    {
+    void overlapPeriodBothUp() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         List<ServiceEntry> healthy = ServiceRegistry.healthyInstances("my-api");
@@ -109,8 +118,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Both UP — latestHealthyInstance prefers green (latest revision)")
-    void overlapPeriodLatestPreferred()
-    {
+    void overlapPeriodLatestPreferred() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         Optional<ServiceEntry> latest = ServiceRegistry.latestHealthyInstance("my-api");
@@ -121,8 +129,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Primary URL resolves to latest healthy during overlap")
-    void primaryUrlDuringOverlap()
-    {
+    void primaryUrlDuringOverlap() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         // Primary should be green (latest healthy)
@@ -133,8 +140,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("v1 goes DOWN during switchover — primary switches to v2")
-    void switchoverV1Down()
-    {
+    void switchoverV1Down() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         // v1 goes down
@@ -151,8 +157,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("v2 not yet UP — primary stays with v1")
-    void v2NotYetUp()
-    {
+    void v2NotYetUp() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UNKNOWN);
 
         // Primary should be blue (only healthy one)
@@ -165,8 +170,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Both DOWN — healthyUrl returns empty")
-    void bothDown()
-    {
+    void bothDown() {
         registerBlueGreen("my-api", ServiceStatus.DOWN, ServiceStatus.DOWN);
 
         Optional<String> url = ServiceRegistry.healthyUrl("my-api");
@@ -180,15 +184,20 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("updateInstanceStatus updates specific revision")
-    void updateInstanceStatusByRevision()
-    {
+    void updateInstanceStatusByRevision() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         ServiceRegistry.updateInstanceStatus("my-api", "blue-001", ServiceStatus.DEGRADED);
 
         List<ServiceEntry> instances = ServiceRegistry.instances("my-api");
-        ServiceEntry blue = instances.stream().filter(e -> e.revision().equals("blue-001")).findFirst().orElseThrow();
-        ServiceEntry green = instances.stream().filter(e -> e.revision().equals("green-002")).findFirst().orElseThrow();
+        ServiceEntry blue = instances.stream()
+                .filter(e -> e.revision().equals("blue-001"))
+                .findFirst()
+                .orElseThrow();
+        ServiceEntry green = instances.stream()
+                .filter(e -> e.revision().equals("green-002"))
+                .findFirst()
+                .orElseThrow();
 
         assertEquals(ServiceStatus.DEGRADED, blue.status());
         assertEquals(ServiceStatus.UP, green.status());
@@ -196,19 +205,20 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("updateInstanceStatus with health details")
-    void updateInstanceStatusWithDetails()
-    {
+    void updateInstanceStatusWithDetails() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         List<ServiceHealthDetail> details = List.of(
                 new ServiceHealthDetail("database", ServiceStatus.UP, Map.of("pool", "5/10")),
-                new ServiceHealthDetail("cache", ServiceStatus.DOWN, Map.of("reason", "timeout"))
-        );
+                new ServiceHealthDetail("cache", ServiceStatus.DOWN, Map.of("reason", "timeout")));
 
         ServiceRegistry.updateInstanceStatus("my-api", "green-002", ServiceStatus.DEGRADED, details);
 
         List<ServiceEntry> instances = ServiceRegistry.instances("my-api");
-        ServiceEntry green = instances.stream().filter(e -> e.revision().equals("green-002")).findFirst().orElseThrow();
+        ServiceEntry green = instances.stream()
+                .filter(e -> e.revision().equals("green-002"))
+                .findFirst()
+                .orElseThrow();
         assertEquals(ServiceStatus.DEGRADED, green.status());
         assertEquals(2, green.healthDetails().size());
     }
@@ -217,8 +227,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Unregister specific instance — other instance remains")
-    void unregisterInstance()
-    {
+    void unregisterInstance() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         ServiceRegistry.unregisterInstance("my-api", "blue-001");
@@ -233,8 +242,7 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("Unregister all instances — service removed entirely")
-    void unregisterAllInstances()
-    {
+    void unregisterAllInstances() {
         registerBlueGreen("my-api", ServiceStatus.UP, ServiceStatus.UP);
 
         ServiceRegistry.unregisterInstance("my-api", "blue-001");
@@ -248,12 +256,16 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("healthyExternalUrl returns URL when UP")
-    void healthyExternalUrlWhenUp()
-    {
+    void healthyExternalUrlWhenUp() {
         ServiceEntry entry = new ServiceEntry(
-                "web", "https://web-internal.cloud.io",
-                List.of("https://mysite.com"), "", "/health/ready",
-                ServiceStatus.UP, Instant.now(), Map.of());
+                "web",
+                "https://web-internal.cloud.io",
+                List.of("https://mysite.com"),
+                "",
+                "/health/ready",
+                ServiceStatus.UP,
+                Instant.now(),
+                Map.of());
 
         ServiceRegistry.register(entry);
 
@@ -264,12 +276,16 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("healthyExternalUrl returns empty when DOWN (blue/green switch)")
-    void healthyExternalUrlWhenDown()
-    {
+    void healthyExternalUrlWhenDown() {
         ServiceEntry entry = new ServiceEntry(
-                "web", "https://web-internal.cloud.io",
-                List.of("https://mysite.com"), "", "/health/ready",
-                ServiceStatus.DOWN, Instant.now(), Map.of());
+                "web",
+                "https://web-internal.cloud.io",
+                List.of("https://mysite.com"),
+                "",
+                "/health/ready",
+                ServiceStatus.DOWN,
+                Instant.now(),
+                Map.of());
 
         ServiceRegistry.register(entry);
 
@@ -281,11 +297,13 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("expectedStatusCode stored in metadata")
-    void expectedStatusCodeInMetadata()
-    {
+    void expectedStatusCodeInMetadata() {
         ServiceEntry entry = new ServiceEntry(
-                "custom-api", "https://api.example.com",
-                "/status", ServiceStatus.UNKNOWN, Instant.now(),
+                "custom-api",
+                "https://api.example.com",
+                "/status",
+                ServiceStatus.UNKNOWN,
+                Instant.now(),
                 Map.of("expectedStatusCode", "204"));
 
         ServiceRegistry.register(entry);
@@ -296,11 +314,13 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("expectedContentType text/html stored in metadata")
-    void expectedContentTypeHtmlInMetadata()
-    {
+    void expectedContentTypeHtmlInMetadata() {
         ServiceEntry entry = new ServiceEntry(
-                "static-site", "https://example.com",
-                "/", ServiceStatus.UNKNOWN, Instant.now(),
+                "static-site",
+                "https://example.com",
+                "/",
+                ServiceStatus.UNKNOWN,
+                Instant.now(),
                 Map.of("expectedContentType", "text/html"));
 
         ServiceRegistry.register(entry);
@@ -313,11 +333,14 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("WARNING status is not considered healthy")
-    void warningNotHealthy()
-    {
+    void warningNotHealthy() {
         ServiceEntry entry = new ServiceEntry(
-                "quirky-service", "https://quirky.example.com",
-                "/health", ServiceStatus.WARNING, Instant.now(), Map.of());
+                "quirky-service",
+                "https://quirky.example.com",
+                "/health",
+                ServiceStatus.WARNING,
+                Instant.now(),
+                Map.of());
 
         ServiceRegistry.register(entry);
 
@@ -327,11 +350,9 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("DEGRADED status IS considered healthy")
-    void degradedIsHealthy()
-    {
+    void degradedIsHealthy() {
         ServiceEntry entry = new ServiceEntry(
-                "slow-service", "https://slow.example.com",
-                "/health", ServiceStatus.DEGRADED, Instant.now(), Map.of());
+                "slow-service", "https://slow.example.com", "/health", ServiceStatus.DEGRADED, Instant.now(), Map.of());
 
         ServiceRegistry.register(entry);
 
@@ -343,12 +364,9 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("ServiceEntry.revision() reads from metadata")
-    void serviceEntryRevision()
-    {
+    void serviceEntryRevision() {
         ServiceEntry entry = new ServiceEntry(
-                "svc", "https://svc.io", "/health",
-                ServiceStatus.UP, Instant.now(),
-                Map.of("revision", "v2.3.1"));
+                "svc", "https://svc.io", "/health", ServiceStatus.UP, Instant.now(), Map.of("revision", "v2.3.1"));
 
         assertEquals("v2.3.1", entry.revision());
         assertTrue(entry.hasRevision());
@@ -357,11 +375,9 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("ServiceEntry without revision — instanceId equals name")
-    void serviceEntryNoRevision()
-    {
-        ServiceEntry entry = new ServiceEntry(
-                "svc", "https://svc.io", "/health",
-                ServiceStatus.UP, Instant.now(), Map.of());
+    void serviceEntryNoRevision() {
+        ServiceEntry entry =
+                new ServiceEntry("svc", "https://svc.io", "/health", ServiceStatus.UP, Instant.now(), Map.of());
 
         assertEquals("", entry.revision());
         assertFalse(entry.hasRevision());
@@ -372,14 +388,13 @@ public class BlueGreenDeploymentTest
 
     @Test
     @DisplayName("healthyWithExternalUrls filters correctly")
-    void healthyWithExternalUrlsFilter()
-    {
-        ServiceRegistry.register(new ServiceEntry("a", "https://a.io",
-                List.of("https://a.com"), "", "/h", ServiceStatus.UP, Instant.now(), Map.of()));
-        ServiceRegistry.register(new ServiceEntry("b", "https://b.io",
-                List.of("https://b.com"), "", "/h", ServiceStatus.DOWN, Instant.now(), Map.of()));
-        ServiceRegistry.register(new ServiceEntry("c", "https://c.io",
-                List.of(), "", "/h", ServiceStatus.UP, Instant.now(), Map.of()));
+    void healthyWithExternalUrlsFilter() {
+        ServiceRegistry.register(new ServiceEntry(
+                "a", "https://a.io", List.of("https://a.com"), "", "/h", ServiceStatus.UP, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "b", "https://b.io", List.of("https://b.com"), "", "/h", ServiceStatus.DOWN, Instant.now(), Map.of()));
+        ServiceRegistry.register(
+                new ServiceEntry("c", "https://c.io", List.of(), "", "/h", ServiceStatus.UP, Instant.now(), Map.of()));
 
         Map<String, ServiceEntry> result = ServiceRegistry.healthyWithExternalUrls();
         assertEquals(1, result.size());
@@ -388,22 +403,28 @@ public class BlueGreenDeploymentTest
 
     // ── Helper ───────────────────────────────────────────────────────────────
 
-    private void registerBlueGreen(String name, ServiceStatus blueStatus, ServiceStatus greenStatus)
-    {
+    private void registerBlueGreen(String name, ServiceStatus blueStatus, ServiceStatus greenStatus) {
         ServiceEntry blue = new ServiceEntry(
-                name, "https://my-api-blue.cloud.io",
-                List.of(), "", "/health/ready",
-                blueStatus, Instant.now(),
+                name,
+                "https://my-api-blue.cloud.io",
+                List.of(),
+                "",
+                "/health/ready",
+                blueStatus,
+                Instant.now(),
                 Map.of("revision", "blue-001"));
 
         ServiceEntry green = new ServiceEntry(
-                name, "https://my-api-green.cloud.io",
-                List.of(), "", "/health/ready",
-                greenStatus, Instant.now(),
+                name,
+                "https://my-api-green.cloud.io",
+                List.of(),
+                "",
+                "/health/ready",
+                greenStatus,
+                Instant.now(),
                 Map.of("revision", "green-002"));
 
         ServiceRegistry.register(blue);
         ServiceRegistry.register(green);
     }
 }
-

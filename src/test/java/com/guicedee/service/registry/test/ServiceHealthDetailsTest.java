@@ -26,24 +26,22 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ServiceHealthDetailsTest
-{
+class ServiceHealthDetailsTest {
     @BeforeAll
-    void setUp()
-    {
+    void setUp() {
         System.setProperty("CONTAINER_APP_NAME", "guicedee-website");
         System.setProperty("CONTAINER_APP_ENV_DNS_SUFFIX", "whitegrass-2e17714c.ukwest.azurecontainerapps.io");
         System.setProperty("CONTAINER_APP_PORT", "80");
         System.setProperty("CONTAINER_APP_REVISION", "guicedee-website--0000004");
-        System.setProperty("CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
+        System.setProperty(
+                "CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
         System.setProperty("AZURE_REGION", "ukwest");
 
         IGuiceContext.instance().inject();
     }
 
     @AfterAll
-    void tearDown()
-    {
+    void tearDown() {
         ServiceRegistryPostStartup.stop();
         IGuiceContext.instance().destroy();
         ServiceRegistry.clear();
@@ -57,23 +55,15 @@ class ServiceHealthDetailsTest
 
     @Test
     @Order(1)
-    void testHealthDetailsStoredOnServiceEntry()
-    {
+    void testHealthDetailsStoredOnServiceEntry() {
         // Programmatically update a service with health details
         ServiceRegistry.register(new ServiceEntry(
-                "test-service",
-                "http://localhost:9999",
-                "/health",
-                ServiceStatus.UNKNOWN,
-                Instant.now(),
-                Map.of()
-        ));
+                "test-service", "http://localhost:9999", "/health", ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
 
         List<ServiceHealthDetail> details = List.of(
                 new ServiceHealthDetail("database", ServiceStatus.UP, Map.of("pool", "10/20")),
                 new ServiceHealthDetail("disk-space", ServiceStatus.UP, Map.of("free", "50GB")),
-                new ServiceHealthDetail("external-api", ServiceStatus.DOWN, Map.of("error", "timeout"))
-        );
+                new ServiceHealthDetail("external-api", ServiceStatus.DOWN, Map.of("error", "timeout")));
 
         ServiceRegistry.updateStatus("test-service", ServiceStatus.DEGRADED, details);
 
@@ -96,8 +86,7 @@ class ServiceHealthDetailsTest
         assertEquals("timeout", extApi.data().get("error"));
 
         System.out.println("✅ Health details stored on ServiceEntry:");
-        for (ServiceHealthDetail d : entry.get().healthDetails())
-        {
+        for (ServiceHealthDetail d : entry.get().healthDetails()) {
             String icon = d.isUp() ? "🟢" : "🔴";
             System.out.println("   " + icon + " " + d.name() + " → " + d.status() + " " + d.data());
         }
@@ -105,8 +94,7 @@ class ServiceHealthDetailsTest
 
     @Test
     @Order(2)
-    void testHealthDetailsConvenienceMethod()
-    {
+    void testHealthDetailsConvenienceMethod() {
         // Uses ServiceRegistry.healthDetails(name)
         List<ServiceHealthDetail> details = ServiceRegistry.healthDetails("test-service");
         assertFalse(details.isEmpty());
@@ -119,8 +107,7 @@ class ServiceHealthDetailsTest
 
     @Test
     @Order(3)
-    void testHealthDetailsPreservedOnStatusUpdate()
-    {
+    void testHealthDetailsPreservedOnStatusUpdate() {
         // Update status without details — details should be preserved
         List<ServiceHealthDetail> before = ServiceRegistry.healthDetails("test-service");
         assertEquals(3, before.size());
@@ -137,13 +124,11 @@ class ServiceHealthDetailsTest
 
     @Test
     @Order(4)
-    void testHealthDetailsOverwrittenOnNewCheck()
-    {
+    void testHealthDetailsOverwrittenOnNewCheck() {
         // Simulate a new health check cycle with updated details
         List<ServiceHealthDetail> newDetails = List.of(
                 new ServiceHealthDetail("database", ServiceStatus.UP, Map.of("pool", "15/20")),
-                new ServiceHealthDetail("disk-space", ServiceStatus.UP, Map.of("free", "45GB"))
-        );
+                new ServiceHealthDetail("disk-space", ServiceStatus.UP, Map.of("free", "45GB")));
 
         ServiceRegistry.updateStatus("test-service", ServiceStatus.UP, newDetails);
 
@@ -154,17 +139,10 @@ class ServiceHealthDetailsTest
 
     @Test
     @Order(5)
-    void testEmptyHealthDetailsForSimpleEndpoints()
-    {
+    void testEmptyHealthDetailsForSimpleEndpoints() {
         // Services that return a simple 200 without JSON body have empty details
         ServiceRegistry.register(new ServiceEntry(
-                "simple-service",
-                "http://localhost:8080",
-                "/",
-                ServiceStatus.UP,
-                Instant.now(),
-                Map.of()
-        ));
+                "simple-service", "http://localhost:8080", "/", ServiceStatus.UP, Instant.now(), Map.of()));
 
         List<ServiceHealthDetail> details = ServiceRegistry.healthDetails("simple-service");
         assertTrue(details.isEmpty());
@@ -172,28 +150,22 @@ class ServiceHealthDetailsTest
 
     @Test
     @Order(6)
-    void testLiveHealthDetailsFromAzureServices() throws Exception
-    {
+    void testLiveHealthDetailsFromAzureServices() throws Exception {
         // Wait for the health check cycle to complete against real Azure services
         System.out.println("⏳ Waiting for health check cycle (6s)...");
         Thread.sleep(6000);
 
         System.out.println("\n✅ Health details from live services:");
-        for (var entry : ServiceRegistry.all().entrySet())
-        {
+        for (var entry : ServiceRegistry.all().entrySet()) {
             ServiceEntry svc = entry.getValue();
             String icon = svc.isHealthy() ? "🟢" : svc.status() == ServiceStatus.UNKNOWN ? "⚪" : "🔴";
             System.out.println("   " + icon + " " + svc.name() + " → " + svc.status());
-            if (!svc.healthDetails().isEmpty())
-            {
-                for (ServiceHealthDetail d : svc.healthDetails())
-                {
+            if (!svc.healthDetails().isEmpty()) {
+                for (ServiceHealthDetail d : svc.healthDetails()) {
                     String dIcon = d.isUp() ? "  🟢" : "  🔴";
                     System.out.println("      " + dIcon + " " + d.name() + " → " + d.status() + " " + d.data());
                 }
-            }
-            else
-            {
+            } else {
                 System.out.println("      (no component details — simple health endpoint)");
             }
         }
@@ -203,4 +175,3 @@ class ServiceHealthDetailsTest
         assertTrue(anyHealthy, "At least one service should be healthy");
     }
 }
-

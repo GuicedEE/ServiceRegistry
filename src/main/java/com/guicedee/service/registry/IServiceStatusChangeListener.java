@@ -21,8 +21,7 @@ import com.guicedee.client.services.IDefaultService;
  *
  * @since 2.1.0
  */
-public interface IServiceStatusChangeListener<J extends IServiceStatusChangeListener<J>> extends IDefaultService<J>
-{
+public interface IServiceStatusChangeListener<J extends IServiceStatusChangeListener<J>> extends IDefaultService<J> {
     /**
      * Called when a service's status changes.
      *
@@ -33,4 +32,3 @@ public interface IServiceStatusChangeListener<J extends IServiceStatusChangeList
      */
     void onStatusChange(String serviceName, ServiceStatus previousStatus, ServiceStatus newStatus, ServiceEntry entry);
 }
-

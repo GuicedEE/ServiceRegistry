@@ -21,20 +21,12 @@ import java.util.Map;
  * @param status The status of this component (UP or DOWN)
  * @param data   Optional key-value data associated with this check
  */
-public record ServiceHealthDetail(
-        String name,
-        ServiceStatus status,
-        Map<String, Object> data
-)
-{
-    public ServiceHealthDetail(String name, ServiceStatus status)
-    {
+public record ServiceHealthDetail(String name, ServiceStatus status, Map<String, Object> data) {
+    public ServiceHealthDetail(String name, ServiceStatus status) {
         this(name, status, Map.of());
     }
 
-    public boolean isUp()
-    {
+    public boolean isUp() {
         return status == ServiceStatus.UP;
     }
 }
-

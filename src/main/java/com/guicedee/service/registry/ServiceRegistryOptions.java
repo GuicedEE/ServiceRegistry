@@ -8,8 +8,7 @@ import java.lang.annotation.*;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface ServiceRegistryOptions
-{
+public @interface ServiceRegistryOptions {
     /** @return Interval in seconds between health checks. 0 = disabled. */
     int healthCheckInterval() default 30;
 
@@ -28,4 +27,3 @@ public @interface ServiceRegistryOptions
     /** @return Default port for constructed URLs. 0 = omit port from URL. */
     int defaultPort() default 0;
 }
-

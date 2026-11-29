@@ -18,8 +18,7 @@ import java.lang.annotation.*;
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
 @Repeatable(RegisteredServices.class)
-public @interface RegisteredService
-{
+public @interface RegisteredService {
     /** @return The simple logical name for this service. */
     String name();
 

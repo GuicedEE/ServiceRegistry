@@ -21,35 +21,30 @@ import static org.junit.jupiter.api.Assertions.*;
  * 2. ServiceRegistryPreDestroy — graceful shutdown
  * 3. Exponential backoff logic in ServiceRegistryPostStartup
  */
-public class ServiceRegistryEnhancementsTest
-{
+public class ServiceRegistryEnhancementsTest {
     @BeforeEach
-    void setup()
-    {
+    void setup() {
         ServiceRegistry.clear();
     }
 
     /**
      * Concrete implementation for testing — avoids CRTP diamond inference issues.
      */
-    static class TestStatusListener implements IServiceStatusChangeListener<TestStatusListener>
-    {
+    static class TestStatusListener implements IServiceStatusChangeListener<TestStatusListener> {
         private final StatusChangeCallback callback;
 
-        TestStatusListener(StatusChangeCallback callback)
-        {
+        TestStatusListener(StatusChangeCallback callback) {
             this.callback = callback;
         }
 
         @Override
-        public void onStatusChange(String serviceName, ServiceStatus previousStatus, ServiceStatus newStatus, ServiceEntry entry)
-        {
+        public void onStatusChange(
+                String serviceName, ServiceStatus previousStatus, ServiceStatus newStatus, ServiceEntry entry) {
             callback.accept(serviceName, previousStatus, newStatus, entry);
         }
 
         @FunctionalInterface
-        interface StatusChangeCallback
-        {
+        interface StatusChangeCallback {
             void accept(String serviceName, ServiceStatus prev, ServiceStatus next, ServiceEntry entry);
         }
     }
@@ -59,18 +54,17 @@ public class ServiceRegistryEnhancementsTest
     // ──────────────────────────────────────────────────────────
 
     @Test
-    void testStatusChangeListenerFiredOnChange()
-    {
+    void testStatusChangeListenerFiredOnChange() {
         IGuiceContext.instance().inject();
 
         List<String> events = new CopyOnWriteArrayList<>();
 
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> events.add(name + ":" + prev + "→" + next)));
+        ServiceRegistry.addStatusChangeListener(
+                new TestStatusListener((name, prev, next, entry) -> events.add(name + ":" + prev + "→" + next)));
 
         // Register a service
-        ServiceRegistry.register(new ServiceEntry("test-svc", "http://test:8080", "/health",
-                ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "test-svc", "http://test:8080", "/health", ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
 
         // Update to UP — should fire
         ServiceRegistry.updateStatus("test-svc", ServiceStatus.UP);
@@ -88,22 +82,20 @@ public class ServiceRegistryEnhancementsTest
     }
 
     @Test
-    void testStatusChangeListenerWithDetails()
-    {
+    void testStatusChangeListenerWithDetails() {
         IGuiceContext.instance().inject();
 
         List<ServiceEntry> receivedEntries = new ArrayList<>();
 
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> receivedEntries.add(entry)));
+        ServiceRegistry.addStatusChangeListener(
+                new TestStatusListener((name, prev, next, entry) -> receivedEntries.add(entry)));
 
-        ServiceRegistry.register(new ServiceEntry("detail-svc", "http://detail:8080", "/health",
-                ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "detail-svc", "http://detail:8080", "/health", ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
 
         List<ServiceHealthDetail> details = List.of(
                 new ServiceHealthDetail("db", ServiceStatus.UP, Map.of("pool", "5/10")),
-                new ServiceHealthDetail("cache", ServiceStatus.DOWN, Map.of("error", "timeout"))
-        );
+                new ServiceHealthDetail("cache", ServiceStatus.DOWN, Map.of("error", "timeout")));
 
         ServiceRegistry.updateStatus("detail-svc", ServiceStatus.DEGRADED, details);
 
@@ -113,21 +105,20 @@ public class ServiceRegistryEnhancementsTest
     }
 
     @Test
-    void testMultipleListeners()
-    {
+    void testMultipleListeners() {
         IGuiceContext.instance().inject();
 
         List<String> listener1Events = new CopyOnWriteArrayList<>();
         List<String> listener2Events = new CopyOnWriteArrayList<>();
 
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> listener1Events.add(name)));
+        ServiceRegistry.addStatusChangeListener(
+                new TestStatusListener((name, prev, next, entry) -> listener1Events.add(name)));
 
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> listener2Events.add(name)));
+        ServiceRegistry.addStatusChangeListener(
+                new TestStatusListener((name, prev, next, entry) -> listener2Events.add(name)));
 
-        ServiceRegistry.register(new ServiceEntry("multi-svc", "http://multi:8080", "/health",
-                ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "multi-svc", "http://multi:8080", "/health", ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
         ServiceRegistry.updateStatus("multi-svc", ServiceStatus.UP);
 
         assertEquals(1, listener1Events.size());
@@ -135,19 +126,17 @@ public class ServiceRegistryEnhancementsTest
     }
 
     @Test
-    void testRemoveListener()
-    {
+    void testRemoveListener() {
         IGuiceContext.instance().inject();
 
         List<String> events = new CopyOnWriteArrayList<>();
 
-        TestStatusListener listener = new TestStatusListener(
-                (name, prev, next, entry) -> events.add(name));
+        TestStatusListener listener = new TestStatusListener((name, prev, next, entry) -> events.add(name));
 
         ServiceRegistry.addStatusChangeListener(listener);
 
-        ServiceRegistry.register(new ServiceEntry("rm-svc", "http://rm:8080", "/health",
-                ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "rm-svc", "http://rm:8080", "/health", ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
         ServiceRegistry.updateStatus("rm-svc", ServiceStatus.UP);
         assertEquals(1, events.size());
 
@@ -158,22 +147,21 @@ public class ServiceRegistryEnhancementsTest
     }
 
     @Test
-    void testListenerExceptionDoesNotBreakOthers()
-    {
+    void testListenerExceptionDoesNotBreakOthers() {
         IGuiceContext.instance().inject();
 
         List<String> events = new CopyOnWriteArrayList<>();
 
         // Bad listener that throws
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> { throw new RuntimeException("Boom!"); }));
+        ServiceRegistry.addStatusChangeListener(new TestStatusListener((name, prev, next, entry) -> {
+            throw new RuntimeException("Boom!");
+        }));
 
         // Good listener
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> events.add(name)));
+        ServiceRegistry.addStatusChangeListener(new TestStatusListener((name, prev, next, entry) -> events.add(name)));
 
-        ServiceRegistry.register(new ServiceEntry("error-svc", "http://err:8080", "/health",
-                ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "error-svc", "http://err:8080", "/health", ServiceStatus.UNKNOWN, Instant.now(), Map.of()));
         ServiceRegistry.updateStatus("error-svc", ServiceStatus.UP);
 
         // Good listener should still receive the event
@@ -185,17 +173,21 @@ public class ServiceRegistryEnhancementsTest
     // ──────────────────────────────────────────────────────────
 
     @Test
-    void testGracefulShutdownMarksSelfAsDown()
-    {
+    void testGracefulShutdownMarksSelfAsDown() {
         IGuiceContext.instance().inject();
 
         // Register self
-        ServiceRegistry.register(new ServiceEntry("my-app", "http://my-app:8080", "/health/ready",
-                ServiceStatus.UP, Instant.now(), Map.of("self", "true")));
+        ServiceRegistry.register(new ServiceEntry(
+                "my-app",
+                "http://my-app:8080",
+                "/health/ready",
+                ServiceStatus.UP,
+                Instant.now(),
+                Map.of("self", "true")));
 
         // Register another service (not self)
-        ServiceRegistry.register(new ServiceEntry("other-svc", "http://other:8080", "/health/ready",
-                ServiceStatus.UP, Instant.now(), Map.of()));
+        ServiceRegistry.register(new ServiceEntry(
+                "other-svc", "http://other:8080", "/health/ready", ServiceStatus.UP, Instant.now(), Map.of()));
 
         assertEquals(ServiceStatus.UP, ServiceRegistry.get("my-app").get().status());
         assertEquals(ServiceStatus.UP, ServiceRegistry.get("other-svc").get().status());
@@ -210,17 +202,21 @@ public class ServiceRegistryEnhancementsTest
     }
 
     @Test
-    void testShutdownFiresStatusChangeEvent()
-    {
+    void testShutdownFiresStatusChangeEvent() {
         IGuiceContext.instance().inject();
 
         List<String> events = new CopyOnWriteArrayList<>();
 
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> events.add(name + ":" + prev + "→" + next)));
+        ServiceRegistry.addStatusChangeListener(
+                new TestStatusListener((name, prev, next, entry) -> events.add(name + ":" + prev + "→" + next)));
 
-        ServiceRegistry.register(new ServiceEntry("shutdown-svc", "http://shutdown:8080", "/health",
-                ServiceStatus.UP, Instant.now(), Map.of("self", "true")));
+        ServiceRegistry.register(new ServiceEntry(
+                "shutdown-svc",
+                "http://shutdown:8080",
+                "/health",
+                ServiceStatus.UP,
+                Instant.now(),
+                Map.of("self", "true")));
 
         new ServiceRegistryPreDestroy().onDestroy();
 
@@ -233,14 +229,12 @@ public class ServiceRegistryEnhancementsTest
     // ──────────────────────────────────────────────────────────
 
     @Test
-    void testUpdateStatusWithNoChange()
-    {
-        ServiceRegistry.register(new ServiceEntry("stable-svc", "http://stable:8080", "/health",
-                ServiceStatus.UP, Instant.now(), Map.of()));
+    void testUpdateStatusWithNoChange() {
+        ServiceRegistry.register(new ServiceEntry(
+                "stable-svc", "http://stable:8080", "/health", ServiceStatus.UP, Instant.now(), Map.of()));
 
         List<String> events = new CopyOnWriteArrayList<>();
-        ServiceRegistry.addStatusChangeListener(new TestStatusListener(
-                (name, prev, next, entry) -> events.add(name)));
+        ServiceRegistry.addStatusChangeListener(new TestStatusListener((name, prev, next, entry) -> events.add(name)));
 
         // Same status — no event
         ServiceRegistry.updateStatus("stable-svc", ServiceStatus.UP);

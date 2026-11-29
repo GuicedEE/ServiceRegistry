@@ -28,30 +28,63 @@ public record ServiceEntry(
         /** Optional metadata: provider, region, revision, etc. */
         Map<String, String> metadata,
         /** Individual health check component details from the service's health endpoint. May be empty. */
-        List<ServiceHealthDetail> healthDetails
-)
-{
+        List<ServiceHealthDetail> healthDetails) {
     /** Backwards-compatible constructor without externalUrls/kubernetesUrl. */
-    public ServiceEntry(String name, String url, String healthPath, ServiceStatus status, Instant lastChecked, Map<String, String> metadata)
-    {
+    public ServiceEntry(
+            String name,
+            String url,
+            String healthPath,
+            ServiceStatus status,
+            Instant lastChecked,
+            Map<String, String> metadata) {
         this(name, url, List.of(), "", healthPath, status, lastChecked, metadata, List.of());
     }
 
     /** Backwards-compatible constructor with single externalUrl. */
-    public ServiceEntry(String name, String url, String externalUrl, String healthPath, ServiceStatus status, Instant lastChecked, Map<String, String> metadata)
-    {
-        this(name, url, externalUrl == null || externalUrl.isEmpty() ? List.of() : List.of(externalUrl), "", healthPath, status, lastChecked, metadata, List.of());
+    public ServiceEntry(
+            String name,
+            String url,
+            String externalUrl,
+            String healthPath,
+            ServiceStatus status,
+            Instant lastChecked,
+            Map<String, String> metadata) {
+        this(
+                name,
+                url,
+                externalUrl == null || externalUrl.isEmpty() ? List.of() : List.of(externalUrl),
+                "",
+                healthPath,
+                status,
+                lastChecked,
+                metadata,
+                List.of());
     }
 
     /** Constructor with multiple external URLs and kubernetes URL. */
-    public ServiceEntry(String name, String url, List<String> externalUrls, String kubernetesUrl, String healthPath, ServiceStatus status, Instant lastChecked, Map<String, String> metadata)
-    {
+    public ServiceEntry(
+            String name,
+            String url,
+            List<String> externalUrls,
+            String kubernetesUrl,
+            String healthPath,
+            ServiceStatus status,
+            Instant lastChecked,
+            Map<String, String> metadata) {
         this(name, url, externalUrls, kubernetesUrl, healthPath, status, lastChecked, metadata, List.of());
     }
 
     /** Full constructor with health details. */
-    public ServiceEntry(String name, String url, List<String> externalUrls, String kubernetesUrl, String healthPath, ServiceStatus status, Instant lastChecked, Map<String, String> metadata, List<ServiceHealthDetail> healthDetails)
-    {
+    public ServiceEntry(
+            String name,
+            String url,
+            List<String> externalUrls,
+            String kubernetesUrl,
+            String healthPath,
+            ServiceStatus status,
+            Instant lastChecked,
+            Map<String, String> metadata,
+            List<ServiceHealthDetail> healthDetails) {
         this.name = name;
         this.url = url;
         this.externalUrls = externalUrls != null ? List.copyOf(externalUrls) : List.of();
@@ -60,84 +93,77 @@ public record ServiceEntry(
         this.status = status;
         this.lastChecked = lastChecked;
         this.metadata = metadata != null ? Map.copyOf(metadata) : Map.of();
-        if (this.metadata.containsKey("healthUrl"))
-            validateHealthUrl(this.metadata.get("healthUrl"));
+        if (this.metadata.containsKey("healthUrl")) validateHealthUrl(this.metadata.get("healthUrl"));
         this.healthDetails = healthDetails != null ? List.copyOf(healthDetails) : List.of();
     }
 
-    public String healthUrl()
-    {
+    public String healthUrl() {
         if (metadata.containsKey("healthUrl")) return metadata.get("healthUrl");
         String base = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
         String path = healthPath.startsWith("/") ? healthPath : "/" + healthPath;
         return base + path;
     }
 
-    private static void validateHealthUrl(String value)
-    {
-        try
-        {
+    private static void validateHealthUrl(String value) {
+        try {
             var uri = java.net.URI.create(value);
             if (("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
-                    && uri.getHost() != null && uri.getUserInfo() == null
-                    && uri.getQuery() == null && uri.getFragment() == null
-                    && uri.getPort() != 0 && uri.getPort() <= 65535) return;
+                    && uri.getHost() != null
+                    && uri.getUserInfo() == null
+                    && uri.getQuery() == null
+                    && uri.getFragment() == null
+                    && uri.getPort() != 0
+                    && uri.getPort() <= 65535) return;
+        } catch (IllegalArgumentException ignored) {
         }
-        catch (IllegalArgumentException ignored) { }
         // Do not include configured addresses or a parsing cause: they may contain secrets.
-        throw new IllegalArgumentException("healthUrl must be an absolute HTTP(S) URL without credentials, query or fragment");
+        throw new IllegalArgumentException(
+                "healthUrl must be an absolute HTTP(S) URL without credentials, query or fragment");
     }
 
-    public boolean isHealthy()
-    {
+    public boolean isHealthy() {
         return status == ServiceStatus.UP || status == ServiceStatus.DEGRADED;
     }
 
-    public ServiceEntry withStatus(ServiceStatus newStatus)
-    {
-        return new ServiceEntry(name, url, externalUrls, kubernetesUrl, healthPath, newStatus, Instant.now(), metadata, healthDetails);
+    public ServiceEntry withStatus(ServiceStatus newStatus) {
+        return new ServiceEntry(
+                name, url, externalUrls, kubernetesUrl, healthPath, newStatus, Instant.now(), metadata, healthDetails);
     }
 
     /** Returns a new ServiceEntry with updated status and health details. */
-    public ServiceEntry withStatusAndDetails(ServiceStatus newStatus, List<ServiceHealthDetail> details)
-    {
-        return new ServiceEntry(name, url, externalUrls, kubernetesUrl, healthPath, newStatus, Instant.now(), metadata, details);
+    public ServiceEntry withStatusAndDetails(ServiceStatus newStatus, List<ServiceHealthDetail> details) {
+        return new ServiceEntry(
+                name, url, externalUrls, kubernetesUrl, healthPath, newStatus, Instant.now(), metadata, details);
     }
 
     /** Returns the first external URL, or empty string if none configured. */
-    public String externalUrl()
-    {
+    public String externalUrl() {
         return externalUrls.isEmpty() ? "" : externalUrls.getFirst();
     }
 
     /** Returns true if this service has at least one external/public URL configured. */
-    public boolean hasExternalUrl()
-    {
+    public boolean hasExternalUrl() {
         return !externalUrls.isEmpty();
     }
 
     /** Returns true if this service has a Kubernetes internal URL configured. */
-    public boolean hasKubernetesUrl()
-    {
+    public boolean hasKubernetesUrl() {
         return kubernetesUrl != null && !kubernetesUrl.isEmpty();
     }
 
     /** Returns the revision/version identifier for this instance, or empty string if not set. */
-    public String revision()
-    {
+    public String revision() {
         return metadata.getOrDefault("revision", "");
     }
 
     /** Returns true if this entry has a revision/version identifier. */
-    public boolean hasRevision()
-    {
+    public boolean hasRevision() {
         String rev = revision();
         return rev != null && !rev.isEmpty();
     }
 
     /** Returns the instance ID (name + revision), used to distinguish blue/green slots. */
-    public String instanceId()
-    {
+    public String instanceId() {
         String rev = revision();
         return rev.isEmpty() ? name : name + ":" + rev;
     }

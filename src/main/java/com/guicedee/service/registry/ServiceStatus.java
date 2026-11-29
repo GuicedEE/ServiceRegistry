@@ -3,8 +3,7 @@ package com.guicedee.service.registry;
 /**
  * Health status of a registered service.
  */
-public enum ServiceStatus
-{
+public enum ServiceStatus {
     /** Service is healthy and responding. */
     UP,
     /** Service is not responding or returned error. */
@@ -16,4 +15,3 @@ public enum ServiceStatus
     /** Service is reachable but health response is not valid (e.g. HTML instead of JSON). */
     WARNING
 }
-

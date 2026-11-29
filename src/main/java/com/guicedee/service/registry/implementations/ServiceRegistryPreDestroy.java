@@ -16,16 +16,12 @@ import lombok.extern.log4j.Log4j2;
  * @since 2.1.0
  */
 @Log4j2
-public class ServiceRegistryPreDestroy implements IGuicePreDestroy<ServiceRegistryPreDestroy>
-{
+public class ServiceRegistryPreDestroy implements IGuicePreDestroy<ServiceRegistryPreDestroy> {
     @Override
-    public void onDestroy()
-    {
+    public void onDestroy() {
         // Mark self as DOWN
-        for (var entry : ServiceRegistry.all().entrySet())
-        {
-            if ("true".equals(entry.getValue().metadata().get("self")))
-            {
+        for (var entry : ServiceRegistry.all().entrySet()) {
+            if ("true".equals(entry.getValue().metadata().get("self"))) {
                 ServiceRegistry.updateStatus(entry.getKey(), ServiceStatus.DOWN);
                 log.info("🛑 Self-service '{}' marked as DOWN during shutdown", entry.getKey());
             }
@@ -37,10 +33,8 @@ public class ServiceRegistryPreDestroy implements IGuicePreDestroy<ServiceRegist
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         // Run early in destruction — before other modules that might depend on registry
         return Integer.MIN_VALUE + 100;
     }
 }
-

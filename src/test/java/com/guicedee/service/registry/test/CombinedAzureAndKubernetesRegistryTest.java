@@ -32,17 +32,16 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class CombinedAzureAndKubernetesRegistryTest
-{
+class CombinedAzureAndKubernetesRegistryTest {
     @BeforeAll
-    void setUp()
-    {
+    void setUp() {
         // ─── Simulate Azure Container Apps environment ───
         System.setProperty("CONTAINER_APP_NAME", "guicedee-website");
         System.setProperty("CONTAINER_APP_ENV_DNS_SUFFIX", "whitegrass-2e17714c.ukwest.azurecontainerapps.io");
         System.setProperty("CONTAINER_APP_PORT", "80");
         System.setProperty("CONTAINER_APP_REVISION", "guicedee-website--0000004");
-        System.setProperty("CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
+        System.setProperty(
+                "CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
         System.setProperty("AZURE_REGION", "ukwest");
 
         // Boot Guiced — registers Azure services from @RegisteredService on package-info
@@ -57,13 +56,11 @@ class CombinedAzureAndKubernetesRegistryTest
                 "/",
                 ServiceStatus.UNKNOWN,
                 Instant.now(),
-                Map.of("source", "kubernetes", "namespace", "service-discovery-test")
-        ));
+                Map.of("source", "kubernetes", "namespace", "service-discovery-test")));
     }
 
     @AfterAll
-    void tearDown()
-    {
+    void tearDown() {
         ServiceRegistryPostStartup.stop();
         IGuiceContext.instance().destroy();
         ServiceRegistry.clear();
@@ -77,15 +74,13 @@ class CombinedAzureAndKubernetesRegistryTest
 
     @Test
     @Order(1)
-    void testAllServicesRegistered()
-    {
+    void testAllServicesRegistered() {
         assertTrue(ServiceRegistry.contains("jwebmp-website"), "Azure: jwebmp-website");
         assertTrue(ServiceRegistry.contains("guicedee-website"), "Azure: guicedee-website");
         assertTrue(ServiceRegistry.contains("hello-service"), "K8s: hello-service");
 
         System.out.println("✅ All services registered in unified registry:");
-        for (var entry : ServiceRegistry.all().entrySet())
-        {
+        for (var entry : ServiceRegistry.all().entrySet()) {
             ServiceEntry svc = entry.getValue();
             String source = svc.metadata().getOrDefault("source", "azure");
             System.out.println("   [" + source + "] " + svc.name() + " → " + svc.url());
@@ -94,8 +89,7 @@ class CombinedAzureAndKubernetesRegistryTest
 
     @Test
     @Order(2)
-    void testResolveAzureByName()
-    {
+    void testResolveAzureByName() {
         String url = ServiceRegistry.resolve("registry:jwebmp-website");
         assertEquals("https://jwebmp-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io", url);
         System.out.println("✅ Azure resolve: registry:jwebmp-website → " + url);
@@ -103,8 +97,7 @@ class CombinedAzureAndKubernetesRegistryTest
 
     @Test
     @Order(3)
-    void testResolveKubernetesByName()
-    {
+    void testResolveKubernetesByName() {
         String url = ServiceRegistry.resolve("registry:hello-service");
         assertEquals("http://localhost:30080", url);
         System.out.println("✅ K8s resolve: registry:hello-service → " + url);
@@ -112,16 +105,14 @@ class CombinedAzureAndKubernetesRegistryTest
 
     @Test
     @Order(4)
-    void testHealthChecksAllPlatforms() throws Exception
-    {
+    void testHealthChecksAllPlatforms() throws Exception {
         // Manually trigger health checks by waiting for the periodic timer
         System.out.println("⏳ Waiting for health checks to complete (6s)...");
         Thread.sleep(6000);
 
         System.out.println("\n✅ Health status across all platforms:");
         int upCount = 0;
-        for (var entry : ServiceRegistry.all().entrySet())
-        {
+        for (var entry : ServiceRegistry.all().entrySet()) {
             ServiceEntry svc = entry.getValue();
             String source = svc.metadata().getOrDefault("source", "azure");
             String icon = svc.isHealthy() ? "🟢" : svc.status() == ServiceStatus.UNKNOWN ? "⚪" : "🔴";
@@ -136,14 +127,13 @@ class CombinedAzureAndKubernetesRegistryTest
 
     @Test
     @Order(5)
-    void testUnifiedRegistrySummary()
-    {
+    void testUnifiedRegistrySummary() {
         System.out.println("""
-                
+
                 ═══════════════════════════════════════════════════════════════
                 ✅ UNIFIED REGISTRY — Azure + Kubernetes
                 ═══════════════════════════════════════════════════════════════
-                
+
                 This test proves:
                   • Azure Container Apps services are auto-discovered via DNS suffix
                   • Kubernetes services can be registered (via SPI, annotation, or programmatic)
@@ -152,18 +142,17 @@ class CombinedAzureAndKubernetesRegistryTest
                     - ServiceRegistry.url("jwebmp-website")   → Azure
                     - ServiceRegistry.url("hello-service")    → Kubernetes
                   • rest-client @Endpoint(url = "registry:X") works for both
-                
+
                 In production:
                   @RegisteredService(name = "jwebmp-website")              // Azure sibling
                   @RegisteredService(name = "hello-service",
                       url = "http://hello-service.service-discovery-test.svc.cluster.local")  // K8s internal
                   @RegisteredService(name = "legacy-api",
                       url = "${LEGACY_API_URL}")                            // env var
-                
+
                 ═══════════════════════════════════════════════════════════════
                 """);
 
         assertTrue(ServiceRegistry.all().size() >= 3);
     }
 }
-

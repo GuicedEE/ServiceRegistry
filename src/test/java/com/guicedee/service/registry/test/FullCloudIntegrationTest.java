@@ -42,11 +42,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class FullCloudIntegrationTest
-{
+class FullCloudIntegrationTest {
     @BeforeAll
-    void setUp()
-    {
+    void setUp() {
         // ─── Simulate Azure Container Apps environment ───
         // These env vars are automatically injected by Azure when running inside Container Apps.
         System.setProperty("CONTAINER_APP_NAME", "guicedee-website");
@@ -54,7 +52,8 @@ class FullCloudIntegrationTest
         System.setProperty("CONTAINER_APP_PORT", "80");
         System.setProperty("CONTAINER_APP_REVISION", "guicedee-website--0000004");
         System.setProperty("CONTAINER_APP_REPLICA_NAME", "guicedee-website--0000004-abc123");
-        System.setProperty("CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
+        System.setProperty(
+                "CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
         System.setProperty("AZURE_REGION", "ukwest");
 
         // Boot Guiced — triggers the full startup chain:
@@ -65,8 +64,7 @@ class FullCloudIntegrationTest
     }
 
     @AfterAll
-    void tearDown()
-    {
+    void tearDown() {
         IGuiceContext.instance().destroy();
         ServiceRegistry.clear();
         System.clearProperty("CONTAINER_APP_NAME");
@@ -84,8 +82,7 @@ class FullCloudIntegrationTest
 
     @Test
     @Order(1)
-    void testRuntimeAutoconfigureDetectsAzure()
-    {
+    void testRuntimeAutoconfigureDetectsAzure() {
         Optional<RuntimeEnvironment> env = RuntimeAutoConfigurePreStartup.current();
         assertTrue(env.isPresent(), "RuntimeEnvironment should be detected");
 
@@ -108,14 +105,14 @@ class FullCloudIntegrationTest
 
     @Test
     @Order(2)
-    void testServiceRegistryAutoConstructsUrls()
-    {
+    void testServiceRegistryAutoConstructsUrls() {
         // @RegisteredService(name = "jwebmp-website") → auto-constructed
-        assertTrue(ServiceRegistry.contains("jwebmp-website"),
-                "jwebmp-website should be registered");
+        assertTrue(ServiceRegistry.contains("jwebmp-website"), "jwebmp-website should be registered");
 
         String url = ServiceRegistry.url("jwebmp-website");
-        assertEquals("https://jwebmp-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io", url,
+        assertEquals(
+                "https://jwebmp-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io",
+                url,
                 "URL should be auto-constructed from DNS suffix");
 
         System.out.println("✅ PART 2: Service Registry URL Construction");
@@ -129,8 +126,7 @@ class FullCloudIntegrationTest
 
     @Test
     @Order(3)
-    void testSelfRegistration()
-    {
+    void testSelfRegistration() {
         // The app should have self-registered using runtime-autoconfigure metadata
         Optional<ServiceEntry> self = ServiceRegistry.get("guicedee-website");
         assertTrue(self.isPresent(), "Self should be registered");
@@ -154,8 +150,7 @@ class FullCloudIntegrationTest
 
     @Test
     @Order(4)
-    void testResolveBySimpleName()
-    {
+    void testResolveBySimpleName() {
         // Direct lookup
         String url = ServiceRegistry.url("jwebmp-website");
         assertNotNull(url);
@@ -182,8 +177,10 @@ class FullCloudIntegrationTest
         assertEquals("https://jwebmp.com", ServiceRegistry.externalUrl("jwebswing"));
 
         // Kubernetes URL
-        assertEquals("http://jwebmp-website.default.svc.cluster.local", ServiceRegistry.kubernetesUrl("jwebmp-website"));
-        assertEquals("http://guicedee-website.default.svc.cluster.local", ServiceRegistry.kubernetesUrl("guicedee-website"));
+        assertEquals(
+                "http://jwebmp-website.default.svc.cluster.local", ServiceRegistry.kubernetesUrl("jwebmp-website"));
+        assertEquals(
+                "http://guicedee-website.default.svc.cluster.local", ServiceRegistry.kubernetesUrl("guicedee-website"));
 
         // guicedee aliases
         assertEquals(ServiceRegistry.url("guicedee-website"), ServiceRegistry.url("guicedee"));
@@ -192,16 +189,23 @@ class FullCloudIntegrationTest
         // hello-service — Kubernetes-only (no external URL, no Azure DNS suffix)
         // When only a kubernetesUrl/url is specified, url() returns the explicit URL
         assertTrue(ServiceRegistry.contains("hello-service"), "hello-service should be registered");
-        assertEquals("http://hello-service.service-discovery-test.svc.cluster.local", ServiceRegistry.url("hello-service"));
+        assertEquals(
+                "http://hello-service.service-discovery-test.svc.cluster.local", ServiceRegistry.url("hello-service"));
         // kubernetesUrl falls back to url when both are the same
-        assertEquals("http://hello-service.service-discovery-test.svc.cluster.local", ServiceRegistry.kubernetesUrl("hello-service"));
+        assertEquals(
+                "http://hello-service.service-discovery-test.svc.cluster.local",
+                ServiceRegistry.kubernetesUrl("hello-service"));
         // externalUrl falls back to internal url when none configured
-        assertEquals("http://hello-service.service-discovery-test.svc.cluster.local", ServiceRegistry.externalUrl("hello-service"));
+        assertEquals(
+                "http://hello-service.service-discovery-test.svc.cluster.local",
+                ServiceRegistry.externalUrl("hello-service"));
         // Verify custom healthPath
         Optional<ServiceEntry> helloEntry = ServiceRegistry.get("hello-service");
         assertTrue(helloEntry.isPresent());
         assertEquals("/healthz", helloEntry.get().healthPath());
-        assertEquals("http://hello-service.service-discovery-test.svc.cluster.local/healthz", helloEntry.get().healthUrl());
+        assertEquals(
+                "http://hello-service.service-discovery-test.svc.cluster.local/healthz",
+                helloEntry.get().healthUrl());
 
         System.out.println("✅ PART 4: Simple Name Resolution + Aliases + External URLs + Kubernetes");
         System.out.println("   ── jwebmp-website ──");
@@ -216,7 +220,8 @@ class FullCloudIntegrationTest
         System.out.println("   ── hello-service (K8s-only, custom healthPath) ──");
         System.out.println("   url()          → " + ServiceRegistry.url("hello-service"));
         System.out.println("   kubernetesUrl()→ " + ServiceRegistry.kubernetesUrl("hello-service"));
-        System.out.println("   externalUrl()  → " + ServiceRegistry.externalUrl("hello-service") + " (falls back to internal)");
+        System.out.println(
+                "   externalUrl()  → " + ServiceRegistry.externalUrl("hello-service") + " (falls back to internal)");
         System.out.println("   healthPath     → " + helloEntry.get().healthPath());
         System.out.println("   healthUrl()    → " + helloEntry.get().healthUrl());
     }
@@ -227,8 +232,7 @@ class FullCloudIntegrationTest
 
     @Test
     @Order(5)
-    void testRegistryPrefixResolution()
-    {
+    void testRegistryPrefixResolution() {
         // This is what the rest-client module does with @Endpoint(url = "registry:jwebmp-website")
         String resolved = ServiceRegistry.resolve("registry:jwebmp-website");
         assertEquals("https://jwebmp-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io", resolved);
@@ -254,8 +258,7 @@ class FullCloudIntegrationTest
 
     @Test
     @Order(6)
-    void testHealthChecksUpdateStatus() throws Exception
-    {
+    void testHealthChecksUpdateStatus() throws Exception {
         // Wait for the first health check cycle to complete (health checks are async)
         System.out.println("⏳ Waiting for health check cycle (5s)...");
         Thread.sleep(5000);
@@ -265,8 +268,7 @@ class FullCloudIntegrationTest
         assertTrue(jwebmp.isPresent());
 
         System.out.println("✅ PART 6: Health Check Results");
-        for (var entry : ServiceRegistry.all().entrySet())
-        {
+        for (var entry : ServiceRegistry.all().entrySet()) {
             ServiceEntry svc = entry.getValue();
             String selfMarker = "true".equals(svc.metadata().get("self")) ? " [SELF]" : "";
             System.out.println("   " + svc.name() + " → " + svc.status() + selfMarker);
@@ -274,14 +276,11 @@ class FullCloudIntegrationTest
 
         // The live Azure apps should be UP (they responded with 200 to GET /)
         ServiceEntry jwebmpEntry = jwebmp.get();
-        if (jwebmpEntry.status() == ServiceStatus.UP)
-        {
+        if (jwebmpEntry.status() == ServiceStatus.UP) {
             System.out.println("   ✅ jwebmp-website is UP and responding!");
-        }
-        else
-        {
-            System.out.println("   ⚠️ jwebmp-website status: " + jwebmpEntry.status()
-                    + " (may need more time or network access)");
+        } else {
+            System.out.println(
+                    "   ⚠️ jwebmp-website status: " + jwebmpEntry.status() + " (may need more time or network access)");
         }
     }
 
@@ -291,15 +290,15 @@ class FullCloudIntegrationTest
 
     @Test
     @Order(7)
-    void testFullPictureSummary()
-    {
+    void testFullPictureSummary() {
         Map<String, ServiceEntry> all = ServiceRegistry.all();
         Map<String, ServiceEntry> healthy = ServiceRegistry.healthy();
 
         // Test OpenAPI URL resolution
         Optional<String> jwebmpOpenApi = ServiceRegistry.openApiUrl("jwebmp-website");
         assertTrue(jwebmpOpenApi.isPresent(), "jwebmp-website should have openApiPath configured");
-        assertEquals("https://jwebmp-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io/openapi.json",
+        assertEquals(
+                "https://jwebmp-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io/openapi.json",
                 jwebmpOpenApi.get());
 
         Optional<String> helloOpenApi = ServiceRegistry.openApiUrl("hello-service");
@@ -321,37 +320,33 @@ class FullCloudIntegrationTest
         assertTrue(stagingSpecs.containsKey("guicedee-website"), "guicedee-website allows all (no filter)");
 
         System.out.println("""
-                
+
                 ═══════════════════════════════════════════════════════════════
                 ✅ FULL INTEGRATION SUMMARY
                 ═══════════════════════════════════════════════════════════════
-                
+
                 Modules working together:
                   1. runtime-autoconfigure → detected Azure Container Apps
                   2. service-registry      → registered 3 services by simple name
                   3. service-registry      → self-registered this app
                   4. service-registry      → health checks running
                   5. service-registry      → OpenAPI spec URLs resolved
-                
+
                 Registry state:
                 """);
 
-        for (var entry : all.entrySet())
-        {
+        for (var entry : all.entrySet()) {
             ServiceEntry svc = entry.getValue();
             String icon = svc.isHealthy() ? "🟢" : svc.status() == ServiceStatus.UNKNOWN ? "⚪" : "🔴";
             System.out.println("  " + icon + " " + svc.name() + " → " + svc.url() + " [" + svc.status() + "]");
-            if (svc.hasExternalUrl())
-            {
+            if (svc.hasExternalUrl()) {
                 System.out.println("       External URLs: " + svc.externalUrls());
             }
-            if (svc.hasKubernetesUrl())
-            {
+            if (svc.hasKubernetesUrl()) {
                 System.out.println("       Kubernetes:    " + svc.kubernetesUrl());
             }
             String openApiPath = svc.metadata().getOrDefault("openApiPath", "");
-            if (!openApiPath.isEmpty())
-            {
+            if (!openApiPath.isEmpty()) {
                 String envs = svc.metadata().getOrDefault("openApiEnvironments", "all");
                 System.out.println("       OpenAPI:       " + openApiPath + " (envs: " + envs + ")");
             }
@@ -363,20 +358,18 @@ class FullCloudIntegrationTest
 
         System.out.println("\n  Total: " + all.size() + " services, " + healthy.size() + " healthy");
         System.out.println("""
-                
+
                 How rest-client uses this:
                   @Endpoint(url = "registry:jwebmp-website")
                   → resolves to: """ + ServiceRegistry.url("jwebmp-website") + """
-                
+
                 How OpenAPI merges:
                   Services with openApiPath get their specs merged into local /openapi.json
                   Filtered by ENVIRONMENT env var (dev/int/prod)
-                
+
                 ═══════════════════════════════════════════════════════════════
                 """);
 
         assertTrue(all.size() >= 3, "At least 3 services should be registered");
     }
 }
-
-

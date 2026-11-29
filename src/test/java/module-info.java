@@ -4,7 +4,5 @@ open module com.guicedee.service.registry.test {
     requires com.guicedee.guicedinjection;
     requires com.google.guice;
     requires io.vertx.core;
-
     requires org.junit.jupiter;
 }
-
