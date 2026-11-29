@@ -604,7 +604,7 @@ public class ServiceRegistry
      * Resolves placeholders in a string using the shared {@link Environment} resolver.
      * <p>
      * Delegates to {@link Environment#resolvePlaceholders(String)} so the registry honours
-     * the full placeholder grammar supported across GuicedEE:
+     * the full placeholder grammar supported across Guiced:
      * <ul>
      *     <li>{@code ${VAR}} — system property, env var, or {@code .env}/{@code .env.local} lookup</li>
      *     <li>{@code ${VAR:default}} and {@code ${VAR:-default}} — fallback when unset/empty</li>

@@ -1,4 +1,4 @@
-# GuicedEE Service Registry
+# Guiced Service Registry
 
 [![Build](https://github.com/GuicedEE/ServiceRegistry/actions/workflows/build.yml/badge.svg)](https://github.com/GuicedEE/ServiceRegistry/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/guiced.net/service-registry)](https://github.com/GuicedEE/ServiceRegistry)
@@ -8,7 +8,7 @@
 ![Guice 7](https://img.shields.io/badge/Guice-7%2B-green)
 ![Vert.X 5](https://img.shields.io/badge/Vert.x-5%2B-green)
 
-Named service registry with health-aware resolution for GuicedEE. Register services by simple name, auto-construct URLs from cloud DNS suffix, monitor health status, and resolve services via `registry:name` prefix in rest-client `@Endpoint`.
+Named service registry with health-aware resolution for Guiced. Register services by simple name, auto-construct URLs from cloud DNS suffix, monitor health status, and resolve services via `registry:name` prefix in rest-client `@Endpoint`.
 
 ### Private health endpoints
 

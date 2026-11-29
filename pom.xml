@@ -10,7 +10,7 @@
     <artifactId>service-registry</artifactId>
     <packaging>jar</packaging>
     <version>2.7.0-SNAPSHOT</version>
-    <name>GuicedEE Service Registry</name>
+    <name>Guiced Service Registry</name>
     <description>Named service registry with health-aware resolution â€” register, discover, and resolve services by
         simple name
     </description>

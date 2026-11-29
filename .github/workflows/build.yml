@@ -1,4 +1,4 @@
-name: GuicedEE Service Registry
+name: Guiced Service Registry
 on:
   workflow_dispatch:
     inputs:
@@ -29,7 +29,7 @@ jobs:
     uses: GuicedEE/Workflows/.github/workflows/projects.yml@master
     with:
       baseDir: ''
-      name: 'GuicedEE Service Registry'
+      name: 'Guiced Service Registry'
       sonarProjectName: 'GuicedEE_ServiceRegistry'
       sonarOrganization: 'guicedee'
       skipDeploy: 'true'
@@ -42,7 +42,7 @@ jobs:
     uses: GuicedEE/Workflows/.github/workflows/projects.yml@master
     with:
       baseDir: ''
-      name: 'GuicedEE Service Registry'
+      name: 'Guiced Service Registry'
       sonarProjectName: 'GuicedEE_ServiceRegistry'
       sonarOrganization: 'guicedee'
       publishToCentral: ${{inputs.centralRelease}}

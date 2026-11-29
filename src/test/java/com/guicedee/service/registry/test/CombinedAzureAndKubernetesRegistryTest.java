@@ -45,7 +45,7 @@ class CombinedAzureAndKubernetesRegistryTest
         System.setProperty("CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
         System.setProperty("AZURE_REGION", "ukwest");
 
-        // Boot GuicedEE — registers Azure services from @RegisteredService on package-info
+        // Boot Guiced — registers Azure services from @RegisteredService on package-info
         IGuiceContext.instance().inject();
 
         // ─── Programmatically register the local K8s service ───

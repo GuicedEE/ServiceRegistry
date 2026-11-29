@@ -57,7 +57,7 @@ class FullCloudIntegrationTest
         System.setProperty("CONTAINER_APP_HOSTNAME", "guicedee-website.whitegrass-2e17714c.ukwest.azurecontainerapps.io");
         System.setProperty("AZURE_REGION", "ukwest");
 
-        // Boot GuicedEE — triggers the full startup chain:
+        // Boot Guiced — triggers the full startup chain:
         // 1. RuntimeAutoConfigurePreStartup (MIN+50) → detects Azure
         // 2. ServiceRegistryPreStartup (MIN+150) → registers services
         // 3. ServiceRegistryPostStartup (MIN+700) → starts health checks

@@ -48,7 +48,7 @@ class ServiceHealthTransportTest {
                 "javax.net.ssl.trustStoreType", "PKCS12").forEach((key, value) ->
                 previous.put(key, System.setProperty(key, value)));
         Class.forName("com.guicedee.client.scopes.CallScoper");
-        // HTTP handlers enter GuicedEE call scope. Supply its small injector explicitly
+        // HTTP handlers enter Guiced call scope. Supply its small injector explicitly
         // so the unrelated cloud integration declarations cannot bootstrap on first I/O.
         var context = GuiceContext.instance();
         IGuiceContext.contexts.put("default", context);
