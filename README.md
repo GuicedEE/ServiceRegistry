@@ -40,7 +40,7 @@ Built on [Vert.x 5](https://vertx.io/) · [Google Guice](https://github.com/goog
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:service-registry:2.6.0")
+implementation("guiced.net:service-registry:2.7.0-SNAPSHOT")
 ```
 </details>
 
