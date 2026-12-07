@@ -33,6 +33,9 @@ public class ServiceRegistry {
     private static final List<IServiceStatusChangeListener<?>> LISTENERS = new CopyOnWriteArrayList<>();
     /** Multi-instance tracking: service name → list of instances (for blue/green deployments) */
     private static final Map<String, List<ServiceEntry>> INSTANCES = new ConcurrentHashMap<>();
+    private static final Map<String, Optional<ServiceEntry>> PREVIOUS_SERVICES = new HashMap<>();
+    private static final Map<String, Map<String, Optional<ServiceEntry>>> PREVIOUS_INSTANCES = new HashMap<>();
+    private static final Map<String, Optional<String>> PREVIOUS_ALIASES = new HashMap<>();
 
     private ServiceRegistry() {}
 
@@ -162,8 +165,13 @@ public class ServiceRegistry {
      * <p>
      * The primary SERVICES map is also updated with the latest registered instance.
      */
-    public static void registerInstance(ServiceEntry entry) {
+    public static synchronized void registerInstance(ServiceEntry entry) {
         String key = entry.name().toLowerCase().trim();
+        forgetInstance(key, entry.instanceId());
+        registerInstance(key, entry);
+    }
+
+    private static void registerInstance(String key, ServiceEntry entry) {
         INSTANCES.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>());
         List<ServiceEntry> instances = INSTANCES.get(key);
 
@@ -184,10 +192,12 @@ public class ServiceRegistry {
     /**
      * Unregisters a specific instance by revision.
      */
-    public static void unregisterInstance(String name, String revision) {
+    public static synchronized void unregisterInstance(String name, String revision) {
         String key = name.toLowerCase().trim();
         List<ServiceEntry> instances = INSTANCES.get(key);
         if (instances != null) {
+            instances.stream().filter(e -> e.revision().equals(revision))
+                    .forEach(e -> forgetInstance(key, e.instanceId()));
             instances.removeIf(e -> e.revision().equals(revision));
             if (instances.isEmpty()) {
                 INSTANCES.remove(key);
@@ -214,33 +224,32 @@ public class ServiceRegistry {
     public static void updateInstanceStatus(
             String name, String revision, ServiceStatus status, List<ServiceHealthDetail> details) {
         String key = name.toLowerCase().trim();
-        List<ServiceEntry> instances = INSTANCES.get(key);
-        if (instances != null) {
+        ServiceEntry previousInstance = null;
+        ServiceEntry updatedInstance = null;
+        ServiceEntry primary;
+        ServiceStatus previousPrimary;
+        synchronized (ServiceRegistry.class) {
+            List<ServiceEntry> instances = INSTANCES.get(key);
+            if (instances == null) return;
             for (int i = 0; i < instances.size(); i++) {
                 ServiceEntry inst = instances.get(i);
                 if (inst.revision().equals(revision)) {
-                    ServiceStatus previousStatus = inst.status();
-                    ServiceEntry updated = inst.withStatusAndDetails(status, details);
-                    instances.set(i, updated);
-
-                    if (previousStatus != status) {
-                        fireStatusChange(name + ":" + revision, previousStatus, status, updated);
-                    }
+                    previousInstance = inst;
+                    updatedInstance = inst.withStatusAndDetails(status, details);
+                    instances.set(i, updatedInstance);
                     break;
                 }
             }
-
-            // Recalculate best instance for primary map
-            ServiceEntry best = selectBestInstance(instances);
-            if (best != null) {
-                ServiceStatus previousPrimary = Optional.ofNullable(SERVICES.get(key))
-                        .map(ServiceEntry::status)
-                        .orElse(ServiceStatus.UNKNOWN);
-                SERVICES.put(key, best);
-                if (previousPrimary != best.status()) {
-                    fireStatusChange(name, previousPrimary, best.status(), best);
-                }
-            }
+            if (updatedInstance == null) return;
+            primary = selectBestInstance(instances);
+            previousPrimary = Optional.ofNullable(SERVICES.put(key, primary))
+                    .map(ServiceEntry::status).orElse(ServiceStatus.UNKNOWN);
+        }
+        if (previousInstance.status() != status) {
+            fireStatusChange(name + ":" + revision, previousInstance.status(), status, updatedInstance);
+        }
+        if (previousPrimary != primary.status()) {
+            fireStatusChange(name, previousPrimary, primary.status(), primary);
         }
     }
 
@@ -379,14 +388,58 @@ public class ServiceRegistry {
      * Registers or updates a service entry.
      * If the entry has a revision in metadata, it's also tracked as an instance for blue/green support.
      */
-    public static void register(ServiceEntry entry) {
+    public static synchronized void register(ServiceEntry entry) {
         String key = entry.name().toLowerCase().trim();
         if (entry.hasRevision()) {
             registerInstance(entry);
         } else {
+            PREVIOUS_SERVICES.remove(key);
             SERVICES.put(key, entry);
         }
         log.info("📋 Service registered: '{}' → {}", entry.name(), entry.url());
+    }
+
+    /** Publishes an advertisement owned by GuicedEE startup for the current lifecycle. */
+    public static synchronized void registerDiscovered(ServiceEntry entry) {
+        String key = entry.name().toLowerCase().trim();
+        PREVIOUS_SERVICES.putIfAbsent(key, Optional.ofNullable(SERVICES.get(key)));
+        if (entry.hasRevision()) {
+            var previous = PREVIOUS_INSTANCES.computeIfAbsent(key, ignored -> new HashMap<>());
+            previous.computeIfAbsent(entry.instanceId(), id -> INSTANCES.getOrDefault(key, List.of()).stream()
+                    .filter(instance -> instance.instanceId().equals(id)).findFirst());
+            registerInstance(key, entry);
+        } else {
+            SERVICES.put(key, entry);
+        }
+    }
+
+    private static void forgetInstance(String key, String id) {
+        var previous = PREVIOUS_INSTANCES.get(key);
+        if (previous != null) previous.remove(id);
+    }
+
+    /** Restores caller registrations displaced by startup and removes generation-owned advertisements. */
+    public static synchronized void withdrawDiscovered() {
+        PREVIOUS_INSTANCES.forEach((key, previous) -> {
+            var instances = INSTANCES.get(key);
+            if (instances == null) return;
+            instances.removeIf(instance -> previous.containsKey(instance.instanceId()));
+            previous.values().forEach(entry -> entry.ifPresent(instances::add));
+            if (instances.isEmpty()) INSTANCES.remove(key);
+        });
+        PREVIOUS_SERVICES.forEach((key, previous) -> {
+            var remaining = INSTANCES.getOrDefault(key, List.of());
+            ServiceEntry restored = remaining.isEmpty() ? previous.orElse(null) : selectBestInstance(remaining);
+            if (restored == null) SERVICES.remove(key);
+            else SERVICES.put(key, restored);
+        });
+        PREVIOUS_ALIASES.forEach((alias, previous) -> {
+            if (previous.isPresent()) ALIASES.put(alias, previous.get());
+            else ALIASES.remove(alias);
+        });
+        PREVIOUS_SERVICES.clear();
+        PREVIOUS_INSTANCES.clear();
+        PREVIOUS_ALIASES.clear();
     }
 
     /**
@@ -399,8 +452,10 @@ public class ServiceRegistry {
     /**
      * Unregisters a service.
      */
-    public static void unregister(String name) {
-        SERVICES.remove(name.toLowerCase().trim());
+    public static synchronized void unregister(String name) {
+        String key = name.toLowerCase().trim();
+        PREVIOUS_SERVICES.remove(key);
+        SERVICES.remove(key);
         log.info("🗑️ Service unregistered: '{}'", name);
     }
 
@@ -413,8 +468,7 @@ public class ServiceRegistry {
         if (existing != null) {
             ServiceStatus previousStatus = existing.status();
             ServiceEntry updated = existing.withStatus(status);
-            SERVICES.put(key, updated);
-            if (previousStatus != status) {
+            if (SERVICES.replace(key, existing, updated) && previousStatus != status) {
                 fireStatusChange(name, previousStatus, status, updated);
             }
         }
@@ -429,8 +483,7 @@ public class ServiceRegistry {
         if (existing != null) {
             ServiceStatus previousStatus = existing.status();
             ServiceEntry updated = existing.withStatusAndDetails(status, details);
-            SERVICES.put(key, updated);
-            if (previousStatus != status) {
+            if (SERVICES.replace(key, existing, updated) && previousStatus != status) {
                 fireStatusChange(name, previousStatus, status, updated);
             }
         }
@@ -511,9 +564,17 @@ public class ServiceRegistry {
     /**
      * Registers an alias that resolves to a canonical service name.
      */
-    public static void registerAlias(String alias, String canonicalName) {
+    public static synchronized void registerAlias(String alias, String canonicalName) {
+        PREVIOUS_ALIASES.remove(alias.toLowerCase().trim());
         ALIASES.put(alias.toLowerCase().trim(), canonicalName.toLowerCase().trim());
         log.info("📋 Alias registered: '{}' → '{}'", alias, canonicalName);
+    }
+
+    /** Publishes an alias owned by the current startup configuration. */
+    public static synchronized void registerDiscoveredAlias(String alias, String canonicalName) {
+        String key = alias.toLowerCase().trim();
+        PREVIOUS_ALIASES.putIfAbsent(key, Optional.ofNullable(ALIASES.get(key)));
+        ALIASES.put(key, canonicalName.toLowerCase().trim());
     }
 
     /**
@@ -550,10 +611,13 @@ public class ServiceRegistry {
     }
 
     /** Clears all registered services, aliases, instances, and listeners. Used for testing. */
-    public static void clear() {
+    public static synchronized void clear() {
         SERVICES.clear();
         ALIASES.clear();
         INSTANCES.clear();
         LISTENERS.clear();
+        PREVIOUS_SERVICES.clear();
+        PREVIOUS_INSTANCES.clear();
+        PREVIOUS_ALIASES.clear();
     }
 }

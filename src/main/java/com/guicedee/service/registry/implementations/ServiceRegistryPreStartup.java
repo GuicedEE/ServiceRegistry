@@ -25,6 +25,10 @@ public class ServiceRegistryPreStartup implements IGuicePreStartup<ServiceRegist
     @Getter
     private static ServiceRegistryOptions options;
 
+    static void clearOptions() {
+        options = null;
+    }
+
     @Override
     public List<Future<Boolean>> onStartup() {
         return List.of(Future.succeededFuture(scan()));
@@ -59,7 +63,7 @@ public class ServiceRegistryPreStartup implements IGuicePreStartup<ServiceRegist
             try {
                 List<ServiceEntry> entries = provider.discover();
                 for (ServiceEntry entry : entries) {
-                    ServiceRegistry.register(entry);
+                    ServiceRegistry.registerDiscovered(entry);
                 }
                 log.info("🔌 Registry provider '{}' contributed {} services", provider.providerId(), entries.size());
             } catch (Exception e) {
@@ -169,7 +173,7 @@ public class ServiceRegistryPreStartup implements IGuicePreStartup<ServiceRegist
                             .collect(java.util.stream.Collectors.joining("|")));
         }
 
-        ServiceRegistry.register(new ServiceEntry(
+        ServiceRegistry.registerDiscovered(new ServiceEntry(
                 serviceName,
                 url,
                 extUrls,
@@ -182,7 +186,7 @@ public class ServiceRegistryPreStartup implements IGuicePreStartup<ServiceRegist
         // Register aliases
         for (String alias : rs.aliases()) {
             if (!alias.isEmpty()) {
-                ServiceRegistry.registerAlias(Environment.resolveAnnotationValue(alias), serviceName);
+                ServiceRegistry.registerDiscoveredAlias(Environment.resolveAnnotationValue(alias), serviceName);
             }
         }
     }
@@ -213,7 +217,7 @@ public class ServiceRegistryPreStartup implements IGuicePreStartup<ServiceRegist
                         url = scheme + "://localhost" + (port != null && port > 0 ? ":" + port : "");
                     }
 
-                    ServiceRegistry.register(new ServiceEntry(
+                    ServiceRegistry.registerDiscovered(new ServiceEntry(
                             serviceName,
                             url,
                             defaultHealthPath,

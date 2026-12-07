@@ -28,7 +28,12 @@ public class ServiceRegistryPreDestroy implements IGuicePreDestroy<ServiceRegist
         }
 
         // Stop health check timer and close WebClient
-        ServiceRegistryPostStartup.stop();
+        try {
+            ServiceRegistryPostStartup.stop();
+        } finally {
+            ServiceRegistry.withdrawDiscovered();
+            ServiceRegistryPreStartup.clearOptions();
+        }
         log.info("🛑 Service registry health checks stopped");
     }
 

@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Log4j2
 public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegistryPostStartup> {
-    private static WebClient webClient;
+    private static volatile WebClient webClient;
     private static long timerId = -1;
 
     /** Tracks consecutive failure counts per service for exponential backoff */
@@ -65,7 +65,7 @@ public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegi
             return List.of(Uni.createFrom().item(true));
         }
 
-        webClient = WebClient.create(
+        WebClient client = WebClient.create(
                 vertx,
                 new WebClientOptions()
                         .setConnectTimeout(timeout)
@@ -73,11 +73,12 @@ public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegi
                         .setVerifyHost(true)
                         .setFollowRedirects(false));
 
+        webClient = client;
         // Initial health check
-        checkAllServices();
+        checkAllServices(client);
 
         // Schedule periodic checks
-        timerId = vertx.setPeriodic(interval * 1000L, id -> checkAllServices());
+        timerId = vertx.setPeriodic(interval * 1000L, id -> checkAllServices(client));
 
         log.info(
                 "🏥 Health checks started — checking {} services every {}s",
@@ -87,7 +88,8 @@ public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegi
         return List.of(Uni.createFrom().item(true));
     }
 
-    private void checkAllServices() {
+    private void checkAllServices(WebClient client) {
+        if (client != webClient) return;
         // Check all primary service entries
         for (var entry : ServiceRegistry.all().entrySet()) {
             var service = entry.getValue();
@@ -101,17 +103,18 @@ public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegi
             List<ServiceEntry> instances = ServiceRegistry.instances(service.name());
             if (!instances.isEmpty()) {
                 for (ServiceEntry instance : instances) {
-                    checkServiceInstance(instance, instance.instanceId());
+                    checkServiceInstance(client, instance, instance.instanceId());
                 }
                 continue; // Don't also check the primary entry
             }
 
             // No instances — check the primary entry directly
-            checkServiceInstance(service, entry.getKey());
+            checkServiceInstance(client, service, entry.getKey());
         }
     }
 
-    private void checkServiceInstance(ServiceEntry service, String key) {
+    private void checkServiceInstance(WebClient client, ServiceEntry service, String key) {
+        if (client != webClient) return;
         // Preserve one normal-interval retry after a transient startup failure.
         // Back off only when the service has failed more than once consecutively.
         int failures = FAILURE_COUNTS.getOrDefault(key, 0);
@@ -152,11 +155,12 @@ public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegi
             final int expectedStatusCode = expectedStatus;
             final boolean expectsJson = "application/json".equals(expectedContentType);
 
-            webClient
+            client
                     .get(port, uri.getHost(), uri.getRawPath().isEmpty() ? "/" : uri.getRawPath())
                     .ssl(ssl)
                     .send()
                     .onSuccess(response -> {
+                        if (client != webClient) return;
                         int statusCode = response.statusCode();
 
                         // A redirect must not escape the configured operational endpoint,
@@ -220,11 +224,13 @@ public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegi
                         }
                     })
                     .onFailure(err -> {
+                        if (client != webClient) return;
                         updateServiceStatus(service.name(), hasRevision, revision, ServiceStatus.DOWN, List.of());
                         FAILURE_COUNTS.merge(key, 1, Integer::sum);
                         log.debug("🔴 {} → {} (failures: {})", key, err.getMessage(), FAILURE_COUNTS.get(key));
                     });
         } catch (Exception e) {
+            if (client != webClient) return;
             updateServiceStatus(service.name(), hasRevision, revision, ServiceStatus.DOWN, List.of());
             FAILURE_COUNTS.merge(key, 1, Integer::sum);
         }
@@ -319,10 +325,9 @@ public class ServiceRegistryPostStartup implements IGuicePostStartup<ServiceRegi
             if (vertx != null) vertx.cancelTimer(timerId);
             timerId = -1;
         }
-        if (webClient != null) {
-            webClient.close();
-            webClient = null;
-        }
+        WebClient client = webClient;
+        webClient = null;
+        if (client != null) client.close();
         FAILURE_COUNTS.clear();
         SKIP_COUNTERS.clear();
     }
