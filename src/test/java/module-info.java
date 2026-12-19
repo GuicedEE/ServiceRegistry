@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 open module com.guicedee.service.registry.test {
     requires transitive com.guicedee.service.registry;
     requires com.guicedee.runtime.autoconfigure;

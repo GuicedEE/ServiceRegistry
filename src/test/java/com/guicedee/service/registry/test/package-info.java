@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 @com.guicedee.runtime.autoconfigure.AzureContainerApps
 @com.guicedee.service.registry.ServiceRegistryOptions(
         healthCheckInterval = 10,
